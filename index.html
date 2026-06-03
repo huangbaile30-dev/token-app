@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Token</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:rgba(10,12,20,.9);--card-bg:rgba(255,255,255,.035);--cyan:#4FC3F7;--cyan2:#29B6F6;--text:#e0e0e0;--sub:rgba(255,255,255,.38);--danger:#ff6b6b;--online:#66bb6a}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter',-apple-system,sans-serif;background:transparent;color:var(--text);overflow:hidden;height:100vh;border-radius:16px;-webkit-font-smoothing:antialiased;-webkit-app-region:no-drag}
+#app{height:100vh;display:flex;flex-direction:column;background:var(--bg);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);border:1px solid rgba(255,255,255,.06);border-radius:16px}
+#drag-bar{height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;-webkit-app-region:drag;flex-shrink:0}
+#drag-bar .title{font-size:11px;letter-spacing:3px;color:var(--cyan);font-weight:600}
+#main{flex:1;padding:10px 16px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.card{background:var(--card-bg);border:1px solid rgba(255,255,255,.05);border-radius:14px;padding:14px 16px;transition:all .3s}
+.card:hover{background:rgba(255,255,255,.06)}
+.card .name{font-size:13px;font-weight:600;letter-spacing:.5px;display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.card .name .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.card .name .dot.on{background:var(--online);box-shadow:0 0 8px var(--online)}.card .name .dot.off{background:rgba(255,255,255,.12)}
+.row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+.row .label{font-size:10px;color:var(--sub);letter-spacing:1px;text-transform:uppercase}
+.row .value{font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:600;color:var(--cyan)}
+.row .value.danger{color:var(--danger);animation:blink 1s infinite}
+.row .value.sub{font-size:11px;color:var(--sub);font-weight:400}
+.bar-bg{height:3px;background:rgba(255,255,255,.06);border-radius:2px;margin-top:8px;overflow:hidden}
+.bar-fill{height:100%;border-radius:2px;transition:width .5s;background:linear-gradient(90deg,var(--cyan2),var(--cyan))}
+.bar-fill.high{background:linear-gradient(90deg,#ffcc02,var(--danger))}
+#bottom{display:flex;gap:8px;padding:0 16px 14px;flex-shrink:0}
+#bottom button{flex:1;padding:8px;border-radius:10px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:var(--sub);font-size:11px;cursor:pointer;font-family:inherit;letter-spacing:1px;transition:all .2s}
+#bottom button:hover{background:rgba(255,255,255,.06);color:#fff}
+#bottom button.accent{background:rgba(79,195,247,.12);border-color:rgba(79,195,247,.2);color:var(--cyan)}
+#settings{display:none;padding:10px 16px 14px;flex-shrink:0;flex-direction:column;gap:8px}
+#settings.on{display:flex}
+#settings input,#settings select{padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:var(--text);font-size:12px;font-family:inherit;outline:none;width:100%}
+#settings input:focus{border-color:var(--cyan)}
+#settings label{font-size:10px;color:var(--sub);letter-spacing:1px}
+#settings .btn-row{display:flex;gap:6px}
+#settings .btn-row button{flex:1;padding:7px;border-radius:8px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:var(--sub);font-size:10px;cursor:pointer;font-family:inherit}
+#settings .btn-row button.sv{background:rgba(79,195,247,.12);border-color:rgba(79,195,247,.2);color:var(--cyan)}
+#toast{position:absolute;bottom:60px;left:50%;transform:translateX(-50%);background:var(--cyan);color:#000;padding:6px 18px;border-radius:12px;font-size:11px;font-weight:600;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast.show{opacity:1}
+#onboard input:focus{border-color:var(--cyan)!important;box-shadow:0 0 0 2px rgba(79,195,247,.12)}
+#onboard.show{opacity:1!important;transform:translateY(0)!important}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin .8s linear infinite;display:inline-block}
+</style></head>
+<body>
+<div id="app">
+  <div id="drag-bar"><span class="title">Token</span></div>
+  <div id="main">
+    <div class="card" id="card-ds">
+      <div class="name"><span class="dot off" id="ds-dot"></span>DeepSeek 总额</div>
+      <div class="row"><span class="label">余额</span><span class="value" id="ds-bal">—</span></div>
+      <div class="row"><span class="label">已用</span><span class="value sub" id="ds-used">—</span></div>
+      <div class="bar-bg"><div class="bar-fill" id="ds-bar" style="width:0%"></div></div>
+    </div>
+    <div class="card" id="card-cc">
+      <div class="name"><span class="dot on" style="background:#5B9BD5;box-shadow:0 0 6px #5B9BD5"></span>CC · 终端</div>
+      <div class="row"><span class="label">本次消耗</span><span class="value sub" id="cc-used">—</span></div>
+      <div class="row"><span class="label">会话轮次</span><span class="value sub" id="cc-turns">—</span></div>
+    </div>
+    <div class="card" id="card-tt">
+      <div class="name"><span class="dot" style="background:rgba(255,255,255,.12)"></span>TT · 桌宠</div>
+      <div class="row"><span class="label">消耗</span><span class="value sub" id="tt-used">—</span></div>
+      <div class="row"><span class="label">轮次</span><span class="value sub" id="tt-turns">—</span></div>
+    </div>
+  </div>
+  <div id="onboard" style="display:none;flex:1;flex-direction:column;align-items:center;justify-content:center;padding:24px 20px;gap:12px;opacity:0;transform:translateY(8px);transition:opacity .4s cubic-bezier(.16,1,.3,1),transform .4s cubic-bezier(.16,1,.3,1)">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:2px;opacity:.9"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777z"/><circle cx="11" cy="11" r="2"/><path d="M21 2l-5 4.99"/></svg>
+    <div style="font-size:15px;font-weight:600;letter-spacing:.5px;color:#fff">配置 API Key</div>
+    <div style="font-size:11px;color:var(--sub);text-align:center;line-height:1.6;max-width:240px">输入至少一个 Key 开始使用<br>数据仅存储在本机</div>
+    <div style="width:100%;display:flex;flex-direction:column;gap:6px">
+      <label style="font-size:10px;color:var(--sub);letter-spacing:.5px">DeepSeek API Key</label>
+      <div style="position:relative;display:flex;align-items:center">
+        <input type="password" id="ob-ds-key" placeholder="sk-..." style="width:100%;padding:9px 36px 9px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:var(--text);font-size:12px;font-family:'JetBrains Mono',monospace;outline:none;transition:border-color .2s,box-shadow .2s">
+        <button onclick="togglePW('ob-ds-key',this)" title="显示/隐藏" style="position:absolute;right:6px;background:none;border:none;cursor:pointer;padding:4px;color:rgba(255,255,255,.28);display:flex;align-items:center;transition:color .15s" onfocus="this.style.color='var(--cyan)'" onblur="this.style.color='rgba(255,255,255,.28)'">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+    </div>
+    <div style="width:100%;display:flex;flex-direction:column;gap:6px">
+      <label style="font-size:10px;color:var(--sub);letter-spacing:.5px">Claude API Key</label>
+      <div style="position:relative;display:flex;align-items:center">
+        <input type="password" id="ob-cl-key" placeholder="sk-ant-..." style="width:100%;padding:9px 36px 9px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:var(--text);font-size:12px;font-family:'JetBrains Mono',monospace;outline:none;transition:border-color .2s,box-shadow .2s">
+        <button onclick="togglePW('ob-cl-key',this)" title="显示/隐藏" style="position:absolute;right:6px;background:none;border:none;cursor:pointer;padding:4px;color:rgba(255,255,255,.28);display:flex;align-items:center;transition:color .15s" onfocus="this.style.color='var(--cyan)'" onblur="this.style.color='rgba(255,255,255,.28)'">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
+    </div>
+    <button onclick="finishOnboard()" id="ob-btn" style="width:100%;padding:10px;border-radius:10px;border:none;background:var(--cyan);color:#000;font-size:13px;font-weight:600;cursor:pointer;letter-spacing:.5px;font-family:inherit;margin-top:4px;transition:transform .15s,opacity .15s,box-shadow .15s" onmousedown="this.style.transform='scale(.97)'" onmouseup="this.style.transform='scale(1)'" onmouseleave="this.style.transform='scale(1)'">开始使用</button>
+    <div style="display:flex;align-items:center;gap:6px;font-size:10px;color:var(--sub);opacity:.65">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      数据仅存储在本机，不会上传
+    </div>
+  </div>
+  <div id="settings">
+    <label>DeepSeek API Key</label><input type="password" id="ds-key" placeholder="sk-...">
+    <label>刷新间隔</label><select id="interval"><option value="30">30秒</option><option value="60" selected>60秒</option><option value="120">120秒</option><option value="0">手动</option></select>
+    <div style="font-size:9px;color:var(--sub);text-align:center;opacity:.7">ⓘ 输入你自己的 Key，数据不上传任何服务器</div>
+    <div class="btn-row"><button class="sv" onclick="saveSettings()">保存</button><button onclick="toggleSettings()">取消</button></div>
+  </div>
+  <div id="bottom">
+    <button onclick="refreshAll()" id="btn-refresh">🔄 刷新</button>
+    <button class="accent" onclick="toggleSettings()">⚙ 设置</button>
+  </div>
+  <div id="toast"></div>
+</div>
+<script>
+let settings={dsKey:'',interval:60},refreshTimer=null;
+
+async function init(){
+  if(window.api?.store){const k=await window.api.store.get('ds-key');if(k)settings.dsKey=k;const ck=await window.api.store.get('cl-key');if(ck)settings.clKey=ck;const iv=await window.api.store.get('interval');if(iv)settings.interval=iv}
+  else{try{const s=localStorage.getItem('token-settings');if(s)settings=JSON.parse(s)}catch(e){}}
+  if(!settings.dsKey&&!settings.clKey){const ob=document.getElementById('onboard');ob.style.display='flex';document.getElementById('main').style.display='none';document.getElementById('bottom').style.display='none';requestAnimationFrame(()=>{requestAnimationFrame(()=>ob.classList.add('show'))});return}
+  document.getElementById('ds-key').value=settings.dsKey;document.getElementById('interval').value=settings.interval;
+  document.getElementById('ds-dot').className='dot on';
+  if(!localStorage.getItem('cc-session'))localStorage.setItem('cc-session',JSON.stringify({tokens:0,turns:0}));
+  if(!localStorage.getItem('tt-session'))localStorage.setItem('tt-session',JSON.stringify({tokens:0,turns:0}));
+  updateCC();updateTT();refreshAll();startAutoRefresh();
+}
+
+async function fetchDS(key){
+  if(!key||key.length<5)return{balance:'—',used:'—',pct:0,err:'未配置API Key'};
+  try{const r=await fetch('https://api.deepseek.com/user/balance',{headers:{'Authorization':'Bearer '+key}});const d=await r.json();
+    if(!r.ok)return{balance:'—',used:'—',pct:0,err:'Key无效'};
+    const bal=d.balance_infos?.[0]?.total_balance||d.total_balance||'0',used=d.balance_infos?.[0]?.used_tokens||d.used_tokens||0,total=parseFloat(bal)+used;
+    return{balance:parseFloat(bal).toFixed(2),used:fmtNum(used),pct:total>0?(used/total*100):0,err:null};
+  }catch(e){return{balance:'—',used:'—',pct:0,err:'连接失败'}}
+}
+
+function fmtNum(n){if(n>1e9)return(n/1e9).toFixed(1)+'B';if(n>1e6)return(n/1e6).toFixed(1)+'M';if(n>1e3)return(n/1e3).toFixed(1)+'K';return String(n)}
+
+async function refreshAll(){
+  document.getElementById('btn-refresh').innerHTML='<span class="spin">◌</span> 刷新中';
+  const r=await fetchDS(settings.dsKey);
+  document.getElementById('btn-refresh').innerHTML='🔄 刷新';
+  document.getElementById('ds-bal').textContent=r.err||'¥'+r.balance;document.getElementById('ds-used').textContent=r.err||r.used+' tk';
+  if(r.err){document.getElementById('ds-bal').className='value danger';document.getElementById('ds-dot').className='dot off'}
+  else{document.getElementById('ds-bal').className='value';document.getElementById('ds-dot').className='dot on'}
+  document.getElementById('ds-bar').style.width=r.pct+'%';if(r.pct>80)document.getElementById('ds-bar').classList.add('high');else document.getElementById('ds-bar').classList.remove('high');
+}
+
+function updateCC(){
+  try{const d=JSON.parse(localStorage.getItem('cc-session')||'{"tokens":0,"turns":0}');document.getElementById('cc-used').textContent=fmtNum(d.tokens)+' tk';document.getElementById('cc-turns').textContent=d.turns+' 轮'}catch(e){}
+}
+function updateTT(){
+  try{const d=JSON.parse(localStorage.getItem('tt-session')||'{"tokens":0,"turns":0}');document.getElementById('tt-used').textContent=fmtNum(d.tokens)+' tk';document.getElementById('tt-turns').textContent=d.turns+' 轮'}catch(e){}
+}
+function startAutoRefresh(){stopAutoRefresh();if(settings.interval>0)refreshTimer=setInterval(()=>{refreshAll();updateCC();updateTT()},settings.interval*1000)}
+function stopAutoRefresh(){if(refreshTimer){clearInterval(refreshTimer);refreshTimer=null}}
+
+function saveSettings(){
+  settings.dsKey=document.getElementById('ds-key').value;settings.interval=parseInt(document.getElementById('interval').value);
+  if(window.api?.store){window.api.store.set('ds-key',settings.dsKey);window.api.store.set('interval',settings.interval)}
+  else{localStorage.setItem('token-settings',JSON.stringify(settings))}
+  toggleSettings();startAutoRefresh();refreshAll();toast('已保存');
+}
+
+function finishOnboard(){
+  const dsKey=document.getElementById('ob-ds-key').value.trim();
+  const clKey=document.getElementById('ob-cl-key').value.trim();
+  if(!dsKey&&!clKey){toast('请至少输入一个 API Key');return}
+  settings.dsKey=dsKey;
+  if(clKey)settings.clKey=clKey;
+  if(window.api?.store){window.api.store.set('ds-key',dsKey);if(clKey)window.api.store.set('cl-key',clKey)}
+  else{localStorage.setItem('token-settings',JSON.stringify(settings))}
+  document.getElementById('ds-key').value=dsKey;
+  document.getElementById('onboard').style.display='none';
+  document.getElementById('main').style.display='flex';
+  document.getElementById('bottom').style.display='flex';
+  document.getElementById('ds-dot').className='dot on';
+  if(!localStorage.getItem('cc-session'))localStorage.setItem('cc-session',JSON.stringify({tokens:0,turns:0}));
+  if(!localStorage.getItem('tt-session'))localStorage.setItem('tt-session',JSON.stringify({tokens:0,turns:0}));
+  updateCC();updateTT();refreshAll();startAutoRefresh();toast('配置完成');
+}
+
+function togglePW(id,btn){
+  const el=document.getElementById(id);
+  const show=el.type==='password';
+  el.type=show?'text':'password';
+  const svg=show
+    ?'<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>'
+    :'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
+  btn.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">'+svg+'</svg>';
+}
+
+function toggleSettings(){const s=document.getElementById('settings');s.classList.toggle('on');document.getElementById('main').style.display=s.classList.contains('on')?'none':'flex'}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2000)}
+init();
+</script>
+</body>
+</html>
